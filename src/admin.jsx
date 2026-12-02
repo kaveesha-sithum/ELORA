@@ -48,6 +48,7 @@ function Orders() {
         {o.giftBox && <div className="giftbadge">🎁 GIFT BOX{o.giftFee > 0 ? ` (+ ${money(o.giftFee)})` : ''}{o.giftMsg ? ` – “${o.giftMsg}”` : ''}</div>}
         {o.discount > 0 && <><b>Discount:</b> - {money(o.discount)}{o.offers?.length ? ` (${o.offers.join(', ')})` : ''}<br /></>}
         {o.delivery != null && <><b>Delivery:</b> {o.delivery === 0 ? 'FREE' : money(o.delivery)}<br /></>}
+        {o.estimatedDelivery && <><b>Estimated delivery:</b> {o.estimatedDelivery}<br /></>}
         <b>Total:</b> {money(o.total)}<br /><small style={{ color: 'var(--mute)' }}>{date(o)}</small>
         <div className="acts">
           <select value={o.status} onChange={e => updateDoc(doc(db, 'orders', o.id), { status: e.target.value })}>
