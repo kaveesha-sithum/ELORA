@@ -9,7 +9,9 @@ export function buildPDF(o) {
   d.setTextColor(0); d.setFontSize(11)
   let y = 50
   const line = (k, v) => { d.setFont('helvetica', 'bold'); d.text(k, 14, y); d.setFont('helvetica', 'normal'); d.text(String(v), 60, y, { maxWidth: 135 }); y += 9 }
-  line('Order No:', o.orderNo); line('Date:', o.date); y += 4
+  line('Order No:', o.orderNo); line('Date:', o.date)
+  if (o.estimatedDelivery) line('Estimated delivery:', o.estimatedDelivery)
+  y += 4
   line('Name:', o.name); line('Address:', o.address); if (o.address.length > 60) y += 9
   line('Phone 1:', o.phone1); line('Phone 2:', o.phone2); line('Nearest Town:', o.town)
   if (o.note) line('Note:', o.note)
@@ -40,6 +42,6 @@ export const downloadPDF = o => buildPDF(o).save(`ELORA-${o.orderNo}.pdf`)
 export function ownerWA(o) {
   const sub = o.subtotal ?? itemsOf(o).reduce((t, it) => t + it.price * it.qty, 0)
   const list = itemsOf(o).map((it, i) => `${i + 1}. ${it.name}${it.size ? ' (Size ' + it.size + ')' : ''} × ${it.qty} = ${money(it.price * it.qty)}`).join('\n')
-  const m = `🛍️ *ELORA – New Order*\n*Order No:* ${o.orderNo}\n*Date:* ${o.date}\n\n*Name:* ${o.name}\n*Address:* ${o.address}\n*Phone 1:* ${o.phone1}\n*Phone 2:* ${o.phone2}\n*Nearest Town:* ${o.town}${o.note ? '\n*Note:* ' + o.note : ''}${o.giftBox ? '\n🎁 *GIFT BOX: YES*' + (o.giftMsg ? ' – "' + o.giftMsg + '"' : '') : ''}\n\n*Items:*\n${list}\n\n*Subtotal:* ${money(sub)}${o.discount > 0 ? '\n*Discount:* - ' + money(o.discount) : ''}${o.delivery != null ? '\n*Delivery:* ' + (o.delivery === 0 ? 'FREE' : money(o.delivery)) : ''}${o.giftBox && o.giftFee > 0 ? '\n*Gift box:* ' + money(o.giftFee) : ''}\n*Total:* ${money(o.total)}\n\n(Receipt PDF attached)`
+  const m = `🛍️ *ELORA – New Order*\n*Order No:* ${o.orderNo}\n*Date:* ${o.date}${o.estimatedDelivery ? '\n*Estimated delivery:* ' + o.estimatedDelivery : ''}\n\n*Name:* ${o.name}\n*Address:* ${o.address}\n*Phone 1:* ${o.phone1}\n*Phone 2:* ${o.phone2}\n*Nearest Town:* ${o.town}${o.note ? '\n*Note:* ' + o.note : ''}${o.giftBox ? '\n🎁 *GIFT BOX: YES*' + (o.giftMsg ? ' – "' + o.giftMsg + '"' : '') : ''}\n\n*Items:*\n${list}\n\n*Subtotal:* ${money(sub)}${o.discount > 0 ? '\n*Discount:* - ' + money(o.discount) : ''}${o.delivery != null ? '\n*Delivery:* ' + (o.delivery === 0 ? 'FREE' : money(o.delivery)) : ''}${o.giftBox && o.giftFee > 0 ? '\n*Gift box:* ' + money(o.giftFee) : ''}\n*Total:* ${money(o.total)}\n\n(Receipt PDF attached)`
   return `https://wa.me/${WA}?text=${encodeURIComponent(m)}`
 }
