@@ -193,14 +193,55 @@ const Butterflies = () => (
 )
 
 /* ---------- category / gender filter chips ---------- */
-const ICONS = [[/shoe|sandal|heel|slipper|boot|sneaker/i, '👟'], [/perfume|scent|fragrance|cologne|attar/i, '🧴'], [/belt/i, '🪢'], [/dress|frock|gown/i, '👗'], [/top|shirt|blouse|tee/i, '👚'], [/bag|purse|handbag/i, '👜'], [/watch/i, '⌚'], [/jewel|ring|necklace|earring|bracelet/i, '💍'], [/sunglass|glass/i, '🕶️'], [/cap|hat/i, '🧢'], [/saree|sari/i, '🥻'], [/pant|trouser|jean|short/i, '👖'], [/access/i, '✨']]
-const iconOf = n => (ICONS.find(([r]) => r.test(n)) || [0, '🛍️'])[1]
+const ICONS = [[/shoe|sandal|heel|slipper|boot|sneaker/i, 'shoe'], [/perfume|scent|fragrance|cologne|attar/i, 'perfume'], [/belt/i, 'belt'], [/dress|frock|gown/i, 'dress'], [/top|shirt|blouse|tee/i, 'top'], [/bag|purse|handbag/i, 'bag'], [/watch/i, 'watch'], [/jewel|ring|necklace|earring|bracelet/i, 'jewel'], [/sunglass|glass/i, 'sunglasses'], [/cap|hat/i, 'cap'], [/saree|sari/i, 'saree'], [/pant|trouser|jean|short/i, 'pants'], [/access/i, 'sparkle']]
+const iconOf = n => (ICONS.find(([r]) => r.test(n)) || [0, 'bag'])[1]
+const ICON_SHAPES = {
+  shoe: <><path d="M3 15.5c2.4 0 4.1-1.6 5-4.5l.5-2 3.2 2.8c1.4 1.2 3.1 1.8 5 2l2.2.3A2.1 2.1 0 0 1 21 16.2V19H4a2 2 0 0 1-2-2v-.2c0-.7.4-1.3 1-1.3Z" /><path d="M7.5 13.5h2M11 15h2M3 19h18" /></>,
+  perfume: <><path d="M9 3h6v3H9zM10 6v2H8v3l-2 2v8h12v-8l-2-2V8h-2V6" /><path d="M9 14h6M10 17h4" /></>,
+  belt: <><path d="M3 8h18v8H3z" /><rect x="9" y="9.5" width="6" height="5" rx="1" /><path d="M17 12h1" /></>,
+  dress: <><path d="M9 3h6l1 5 4 13H4L8 8l1-5Z" /><path d="M9 3c0 2 1 3 3 3s3-1 3-3M7 14h10" /></>,
+  top: <><path d="m8 4 4 2 4-2 6 4-3 5-3-2v10H8V11l-3 2-3-5 6-4Z" /><path d="M9 4c0 1.5 1 2.5 3 2.5S15 5.5 15 4" /></>,
+  bag: <><path d="M5 9h14l1 12H4L5 9Z" /><path d="M9 9V7a3 3 0 0 1 6 0v2" /></>,
+  watch: <><path d="M9 3h6l1 4H8l1-4ZM8 17h8l-1 4H9l-1-4Z" /><circle cx="12" cy="12" r="5" /><path d="M12 9v3l2 1" /></>,
+  jewel: <><path d="m4 9 4-5h8l4 5-8 11L4 9Z" /><path d="M4 9h16M8 4l4 16 4-16M8 4l4 5 4-5" /></>,
+  sunglasses: <><path d="M3 10h2l1 7a3 3 0 0 0 3 2h1a3 3 0 0 0 3-3v-3h-1M21 10h-2l-1 7a3 3 0 0 1-3 2h-1a3 3 0 0 1-3-3v-3h1M3 10l1-3h6l2 3 2-3h6l1 3" /></>,
+  cap: <><path d="M4 14a8 8 0 0 1 16 0v1H4v-1Z" /><path d="M4 15c-1.5 0-2 1-2 2s2 2 6 2h8c4 0 6-1 6-2s-1-2-3-2M12 6v4" /></>,
+  saree: <><path d="M7 3h10l-1 5 4 13H4L8 8 7 3Z" /><path d="M8 8c2 2 5 3 8 3M6 15h12M9 18h6" /></>,
+  pants: <><path d="M6 3h12l2 18h-6l-2-9-2 9H4L6 3Z" /><path d="M6 7h12" /></>,
+  sparkle: <><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z" /><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" /></>
+}
+const CategoryIcon = ({ name }) => (
+  <svg className="category-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {ICON_SHAPES[name] || ICON_SHAPES.bag}
+  </svg>
+)
 const Chips = ({ items, value, onPick, cls = '' }) => (
   <div className={'fbar ' + cls}>{items.map((c, i) => (
     <button key={c.key} className={'fchip' + (value === c.key ? ' on' : '')} style={{ '--i': i }} onClick={() => onPick(c.key)}>
       <span className="ic">{c.icon}</span><span>{c.label}</span>
     </button>))}</div>
 )
+const CategoryMenu = ({ items, value, onPick }) => {
+  const selected = items.find(item => item.key === value) || items[0]
+  return (
+    <details className="category-menu">
+      <summary aria-label={`Categories: ${selected.label}`}>
+        <span className="category-menu-icon"><CategoryIcon name={selected.icon} /></span>
+        <span className="category-menu-copy"><small>SHOP BY CATEGORY</small><b>{selected.label}</b></span>
+        <span className="category-menu-arrow" aria-hidden="true">⌄</span>
+      </summary>
+      <div className="category-menu-panel" role="group" aria-label="Product categories">
+        {items.map(item => (
+          <button key={item.key} type="button" className={'category-menu-item' + (value === item.key ? ' on' : '')}
+            aria-pressed={value === item.key}
+            onClick={event => { onPick(item.key); event.currentTarget.closest('details').open = false }}>
+            <span className="category-menu-item-icon"><CategoryIcon name={item.icon} /></span><span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
 
 /* ---------- offer coupons (home page) ---------- */
 function OfferCards({ offers }) {
@@ -279,7 +320,7 @@ function App() {
         <h2 className="t">Our Collection</h2>
         <div className="search"><span>🔍</span><input placeholder="Search dresses, tops, sarees…" value={q} onChange={e => setQ(e.target.value)} />{q && <button onClick={() => setQ('')}>✕</button>}</div>
         <Chips cls="g" value={gender} onPick={setGender} items={[{ key: 'All', label: 'All', icon: '✨' }, { key: 'Men', label: 'Men', icon: '👔' }, { key: 'Women', label: 'Women', icon: '👗' }]} />
-        {cats.length > 0 && <Chips value={cat} onPick={setCat} items={[{ key: 'All', label: 'All Categories', icon: '🛍️' }, ...cats.map(c => ({ key: c.name, label: c.name, icon: iconOf(c.name) }))]} />}
+        {cats.length > 0 && <CategoryMenu value={cat} onPick={setCat} items={[{ key: 'All', label: 'All Categories', icon: '🛍️' }, ...cats.map(c => ({ key: c.name, label: c.name, icon: iconOf(c.name) }))]} />}
         {products === null ? <div className="empty">Loading…</div> :
           products.length === 0 ? <div className="empty">No products yet.</div> :
           shown.length === 0 ? <div className="empty">No products found 🦋</div> :
