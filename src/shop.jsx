@@ -95,21 +95,30 @@ function Drawer({ lines, total, off, ready, onClose, onQty, onRemove, onCheckout
 
 /* ---------- checkout ---------- */
 const blank = { name: '', address: '', phone1: '', phone2: '', town: '', note: '', gift: false, giftMsg: '' }
+function deliveryWindow(from = new Date()) {
+  const start = new Date(from), end = new Date(from)
+  start.setHours(0, 0, 0, 0); end.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() + 3); end.setDate(end.getDate() + 4)
+  const format = date => date.toLocaleDateString('en-LK', { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${format(start)} – ${format(end)}`
+}
 function Checkout({ lines, total, off, ready, giftPrice, onClose, onDone }) {
   const [f, setF] = useState(blank), [busy, setBusy] = useState(false)
   const sending = useRef(false)
   const orderNo = useRef('ELR-' + Date.now().toString().slice(-8) + Math.floor(Math.random() * 90 + 10))
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const fee = f.gift ? giftPrice : 0, grand = total - off.discount + off.delivery + fee
+  const estimatedDelivery = deliveryWindow()
   async function submit() {
     if (sending.current || !ready) return
     if (!f.name.trim() || !f.address.trim() || !f.phone1.trim() || !f.phone2.trim() || !f.town.trim()) return alert('Please fill in all required fields')
     sending.current = true; setBusy(true)
+    const placedAt = new Date()
     try {
       const items = await Promise.all(lines.map(async l => ({ id: l.id, name: l.p.name, price: Number(l.p.price), size: l.size || '', qty: l.qty, image: l.p.thumb || await makeThumb(imgsOf(l.p)[0]) })))
-      const order = { orderNo: orderNo.current, name: f.name.trim(), address: f.address.trim(), phone1: f.phone1.trim(), phone2: f.phone2.trim(), town: f.town.trim(), note: f.note.trim(), giftBox: f.gift, giftFee: fee, giftMsg: f.gift ? f.giftMsg.trim() : '', items, subtotal: total, discount: off.discount, offers: off.applied, delivery: off.delivery, total: grand, status: 'Pending' }
+      const order = { orderNo: orderNo.current, name: f.name.trim(), address: f.address.trim(), phone1: f.phone1.trim(), phone2: f.phone2.trim(), town: f.town.trim(), note: f.note.trim(), giftBox: f.gift, giftFee: fee, giftMsg: f.gift ? f.giftMsg.trim() : '', items, subtotal: total, discount: off.discount, offers: off.applied, delivery: off.delivery, estimatedDelivery: deliveryWindow(placedAt), total: grand, status: 'Pending' }
       await setDoc(doc(db, 'orders', order.orderNo), { ...order, createdAt: serverTimestamp() })
-      onDone({ ...order, date: new Date().toLocaleString() })
+      onDone({ ...order, date: placedAt.toLocaleString() })
     } catch (e) { console.error(e); alert('Could not place your order. Please try again.'); sending.current = false; setBusy(false) }
   }
   return (
@@ -121,6 +130,10 @@ function Checkout({ lines, total, off, ready, giftPrice, onClose, onDone }) {
         <div><span>Delivery</span><span>{!ready ? '…' : off.delivery === 0 ? 'FREE 🎉' : money(off.delivery)}</span></div>
         {f.gift && <div><span>🎁 Gift box</span><span>{fee === 0 ? 'FREE' : money(fee)}</span></div>}
         <div className="tot"><span>Total</span><b>{ready ? money(grand) : '…'}</b></div></div>
+      <div className="delivery-estimate" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        <span><b>Estimated delivery</b><strong>{estimatedDelivery}</strong><small>Calculated for 3–4 days after placing your order</small></span>
+      </div>
       <label>Full Name *</label><input value={f.name} onChange={set('name')} />
       <label>Address *</label><textarea rows="2" value={f.address} onChange={set('address')} />
       <div className="row">
@@ -148,7 +161,8 @@ function Done({ order, onClose }) {
   return (
     <div className="modal"><div className="box" style={{ textAlign: 'center' }}>
       <h3>🎉 Order Placed!</h3>
-      <p style={{ color: 'var(--mute)', fontSize: 14, marginBottom: 16 }}>Order No: {order.orderNo}. Your receipt has been downloaded. Please send it to us on WhatsApp.</p>
+      <p style={{ color: 'var(--mute)', fontSize: 14, marginBottom: 8 }}>Order No: {order.orderNo}. Your receipt has been downloaded. Please send it to us on WhatsApp.</p>
+      <p className="done-delivery">Estimated delivery: <b>{order.estimatedDelivery}</b></p>
       <button className="btn full" onClick={() => downloadPDF(order)}>⬇ Download Receipt (PDF)</button>
       <button className="btn g full" style={{ marginTop: 10 }} onClick={() => window.open(ownerWA(order), '_blank')}>Send on WhatsApp</button>
       <button className="btn o full" style={{ marginTop: 10 }} onClick={onClose}>Close</button>
@@ -330,6 +344,19 @@ function App() {
               <div className="b"><h3>{p.name}</h3>{p.category && <div className="sz">{p.category}{p.gender && p.gender !== 'Unisex' ? ' • ' + p.gender : ''}</div>}<div className="p">{money(p.price)}</div>
                 {p.sizes?.length > 0 && <div className="sz">Sizes: {p.sizes.join(' • ')}</div>}
                 <button className="btn full" onClick={() => setView(p)}>View 3D & Add</button></div></div>))}</div>}
+        <section className="service-info" aria-labelledby="service-info-title">
+          <h2 className="t" id="service-info-title">Delivery & Returns</h2>
+          <div className="service-grid">
+            <article className="service-card">
+              <span className="service-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h11v12H3zM14 10h4l3 3v5h-7" /><circle cx="7.5" cy="18" r="2" /><circle cx="18" cy="18" r="2" /><path d="M17 10v3h4" /></svg></span>
+              <div><h3>Delivery</h3><p>Delivery fee is shown at checkout. Your estimated delivery date is calculated automatically for 3–4 days after you place your order. We’ll confirm your delivery area on WhatsApp.</p></div>
+            </article>
+            <article className="service-card">
+              <span className="service-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 6.4" /><path d="M3 4v7h7M12 7v5l3 2" /></svg></span>
+              <div><h3>Returns & Exchanges</h3><p>If you need a return or exchange, please contact us on WhatsApp before sending the item back. We’ll confirm whether it’s eligible.</p></div>
+            </article>
+          </div>
+        </section>
       </div>
       <footer>© ELORA • WhatsApp: 0774071805</footer>
       {view && <ProductModal p={view} onClose={() => setView(null)} onAdd={add} onBuy={it => { setView(null); setBuy(it); setCheckout(true) }} />}
