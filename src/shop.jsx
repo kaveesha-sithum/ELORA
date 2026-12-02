@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Icon, iconOf } from './icons'
 import { collection, query, orderBy, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { db, money, imgsOf, thumbOf, useFullImgs, makeThumb, calcOffers, offerText } from './firebase'
 import { downloadPDF, ownerWA } from './receipt'
@@ -46,7 +47,7 @@ function ProductModal({ p, onClose, onAdd, onBuy }) {
   const buy = () => { const it = item(); if (it) onBuy(it) }
   return (
     <div className="modal" onClick={onClose}><div className="box sheet" onClick={e => e.stopPropagation()}>
-      <button className="x" onClick={onClose}>✕</button>
+      <button className="x" onClick={onClose}><Icon n="x" s={16} /></button>
       <Viewer3D imgs={useFullImgs(p)} />
       <h3 style={{ marginTop: 6 }}>{p.name}</h3>
       <div style={{ color: 'var(--pink2)', fontWeight: 600, fontSize: 18 }}>{money(p.price)}</div>
@@ -56,8 +57,8 @@ function ProductModal({ p, onClose, onAdd, onBuy }) {
       <label>Quantity</label>
       <div className="qty"><button onClick={() => setQty(Math.max(1, qty - 1))}>−</button><b>{qty}</b><button onClick={() => setQty(qty + 1)}>+</button></div>
       <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn o" onClick={add}>🛒 Add to Cart</button>
-        <button className="btn glow" onClick={buy}>⚡ Buy Now</button>
+        <button className="btn o" onClick={add}><Icon n="cart" /> Add to Cart</button>
+        <button className="btn glow" onClick={buy}><Icon n="zap" /> Buy Now</button>
       </div>
     </div></div>
   )
@@ -67,7 +68,7 @@ function ProductModal({ p, onClose, onAdd, onBuy }) {
 function Drawer({ lines, total, off, ready, onClose, onQty, onRemove, onCheckout }) {
   return (
     <div className="dbg" onClick={onClose}><div className="drawer" onClick={e => e.stopPropagation()}>
-      <div className="dh"><h3>My Cart 🛒</h3><button className="x2" onClick={onClose}>✕</button></div>
+      <div className="dh"><h3>My Cart</h3><button className="x2" onClick={onClose}><Icon n="x" s={16} /></button></div>
       <div className="dbody">
         {lines.length === 0 ? <div className="empty">Your cart is empty 💖</div> : lines.map(l => (
           <div className="cl" key={l.id + l.size}>
@@ -78,12 +79,12 @@ function Drawer({ lines, total, off, ready, onClose, onQty, onRemove, onCheckout
               <div style={{ color: 'var(--pink2)', fontSize: 14 }}>{money(l.p.price * l.qty)}</div>
               <div className="qty sm"><button onClick={() => onQty(l, -1)}>−</button><b>{l.qty}</b><button onClick={() => onQty(l, 1)}>+</button></div>
             </div>
-            <button className="x2" onClick={() => onRemove(l)}>🗑</button>
+            <button className="x2" onClick={() => onRemove(l)}><Icon n="trash" s={18} /></button>
           </div>))}
       </div>
       {lines.length > 0 && <div className="df">
-        {off.hints.map((h, i) => <div className="hint" key={i}>🎁 {h}</div>)}
-        {off.applied.map((a, i) => <div className="applied" key={i}>✓ {a}</div>)}
+        {off.hints.map((h, i) => <div className="hint" key={i}><Icon n="gift" s={15} /> {h}</div>)}
+        {off.applied.map((a, i) => <div className="applied" key={i}><Icon n="check" s={15} /> {a}</div>)}
         <div className="tot sm"><span>Subtotal</span><span>{money(total)}</span></div>
         {off.discount > 0 && <div className="tot sm"><span>Discount</span><span>- {money(off.discount)}</span></div>}
         <div className="tot sm"><span>Delivery</span><span>{!ready ? '…' : off.delivery === 0 ? 'FREE' : money(off.delivery)}</span></div>
@@ -119,7 +120,7 @@ function Checkout({ lines, total, off, ready, giftPrice, onClose, onDone }) {
         <div><span>Subtotal</span><span>{money(total)}</span></div>
         {off.discount > 0 && <div><span>Discount</span><span>- {money(off.discount)}</span></div>}
         <div><span>Delivery</span><span>{!ready ? '…' : off.delivery === 0 ? 'FREE 🎉' : money(off.delivery)}</span></div>
-        {f.gift && <div><span>🎁 Gift box</span><span>{fee === 0 ? 'FREE' : money(fee)}</span></div>}
+        {f.gift && <div><span><Icon n="gift" s={15} /> Gift box</span><span>{fee === 0 ? 'FREE' : money(fee)}</span></div>}
         <div className="tot"><span>Total</span><b>{ready ? money(grand) : '…'}</b></div></div>
       <label>Full Name *</label><input value={f.name} onChange={set('name')} />
       <label>Address *</label><textarea rows="2" value={f.address} onChange={set('address')} />
@@ -131,8 +132,8 @@ function Checkout({ lines, total, off, ready, giftPrice, onClose, onDone }) {
       <label>Notes (optional)</label><input value={f.note} onChange={set('note')} />
       <label className={'gift' + (f.gift ? ' on' : '')}>
         <input type="checkbox" checked={f.gift} onChange={e => setF({ ...f, gift: e.target.checked })} />
-        <span className="ck">✓</span>
-        <span className="gt">🎁 Pack this order in a gift box <em className="gp">{giftPrice > 0 ? '+ ' + money(giftPrice) : 'FREE'}</em><small>We'll wrap it beautifully for you</small></span>
+        <span className="ck"><Icon n="check" s={16} /></span>
+        <span className="gt"><Icon n="gift" s={16} /> Pack this order in a gift box <em className="gp">{giftPrice > 0 ? '+ ' + money(giftPrice) : 'FREE'}</em><small>We'll wrap it beautifully for you</small></span>
       </label>
       {f.gift && <input style={{ marginTop: 8 }} maxLength={120} placeholder="Gift message (optional) – e.g. Happy Birthday!" value={f.giftMsg} onChange={set('giftMsg')} />}
       <div className="row" style={{ marginTop: 18 }}>
@@ -193,14 +194,57 @@ const Butterflies = () => (
 )
 
 /* ---------- category / gender filter chips ---------- */
-const ICONS = [[/shoe|sandal|heel|slipper|boot|sneaker/i, '👟'], [/perfume|scent|fragrance|cologne|attar/i, '🧴'], [/belt/i, '🪢'], [/dress|frock|gown/i, '👗'], [/top|shirt|blouse|tee/i, '👚'], [/bag|purse|handbag/i, '👜'], [/watch/i, '⌚'], [/jewel|ring|necklace|earring|bracelet/i, '💍'], [/sunglass|glass/i, '🕶️'], [/cap|hat/i, '🧢'], [/saree|sari/i, '🥻'], [/pant|trouser|jean|short/i, '👖'], [/access/i, '✨']]
-const iconOf = n => (ICONS.find(([r]) => r.test(n)) || [0, '🛍️'])[1]
 const Chips = ({ items, value, onPick, cls = '' }) => (
   <div className={'fbar ' + cls}>{items.map((c, i) => (
     <button key={c.key} className={'fchip' + (value === c.key ? ' on' : '')} style={{ '--i': i }} onClick={() => onPick(c.key)}>
       <span className="ic">{c.icon}</span><span>{c.label}</span>
     </button>))}</div>
 )
+
+/* small photo that fades through a few product photos of a category (falls back to the icon) */
+function CatThumb({ imgs, icon, delay = 0 }) {
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    if (imgs.length < 2) return
+    let t; const start = setTimeout(() => { t = setInterval(() => setI(n => (n + 1) % imgs.length), 2600) }, delay)
+    return () => { clearTimeout(start); clearInterval(t) }
+  }, [imgs.length, delay])
+  if (!imgs.length) return <span className="cph ph">{icon}</span>
+  return <span className="cph">{imgs.map((src, k) => <img key={k} src={src} alt="" loading="lazy" className={k === i % imgs.length ? 'on' : ''} />)}</span>
+}
+
+/* ---------- category dropdown menu (tap to open) ---------- */
+function CatMenu({ cats, products, value, onPick }) {
+  const [open, setOpen] = useState(false), ref = useRef(null)
+  const items = [{ key: 'All', label: 'All Categories', icon: <Icon n="bag" /> }, ...cats.map(c => ({ key: c.name, label: c.name, icon: iconOf(c.name) }))]
+  const cur = items.find(i => i.key === value) || items[0]
+  const photos = key => (products || []).filter(p => key === 'All' || p.category === key).map(thumbOf).filter(Boolean).slice(0, 4)
+  useEffect(() => {
+    if (!open) return
+    const out = e => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    const esc = e => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', out); document.addEventListener('keydown', esc)
+    document.body.classList.add('catlock')
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', esc); document.body.classList.remove('catlock') }
+  }, [open])
+  return (
+    <div className="catmenu" ref={ref}>
+      <button className={'catbtn' + (open ? ' open' : '')} onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        <span className="ic">{cur.icon}</span><span className="lbl">{cur.label}</span><span className="arr"><Icon n="down" s={16} /></span>
+      </button>
+      {open && <>
+        <div className="catback" onClick={() => setOpen(false)} />
+        <div className="catpanel" role="menu">
+          <div className="cathead"><b>Categories</b><button onClick={() => setOpen(false)} aria-label="Close"><Icon n="x" s={18} /></button></div>
+          <div className="catlist">{items.map((c, i) => (
+            <button key={c.key} role="menuitem" className={'catitem' + (value === c.key ? ' on' : '')} onClick={() => { onPick(c.key); setOpen(false) }}>
+              <CatThumb imgs={photos(c.key)} icon={c.icon} delay={i * 350} /><span className="nm">{c.label}</span>{value === c.key && <span className="tick"><Icon n="check" s={16} /></span>}
+            </button>))}</div>
+        </div>
+      </>}
+    </div>
+  )
+}
 
 /* ---------- offer coupons (home page) ---------- */
 function OfferCards({ offers }) {
@@ -209,7 +253,7 @@ function OfferCards({ offers }) {
   const rs = n => 'Rs. ' + Number(n).toLocaleString('en-LK')
   return (
     <section className="ocs">
-      <div className="ochead"><span>🎁</span><h2>Special Offers</h2><p>Applied automatically at checkout ✨</p></div>
+      <div className="ochead"><span><Icon n="gift" s={34} /></span><h2>Special Offers</h2><p>Applied automatically at checkout ✨</p></div>
       <div className="ocgrid">{act.map((o, i) => {
         const free = o.type === 'freeDelivery'
         const need = [o.minQty && `Buy ${o.minQty} or more items`, o.minTotal && `Spend ${rs(o.minTotal)} or more`].filter(Boolean)
@@ -217,7 +261,7 @@ function OfferCards({ offers }) {
           <div className="cp rise" key={o.id || i} style={{ animationDelay: i * 100 + 'ms' }}>
             <div className="cps">{free ? <><b>FREE</b><small>DELIVERY</small></> : <><b>{o.percent}%</b><small>OFF</small></>}</div>
             <div className="cpb">
-              <div className="cpw">{free ? '🚚 Free delivery' : '🏷️ Discount'}</div>
+              <div className="cpw">{free ? <><Icon n="truck" s={15} /> Free delivery</> : <><Icon n="tag" s={15} /> Discount</>}</div>
               <div className="cpn">{need.length ? need.join(' + ') : 'On every order'}</div>
               {o.title && <div className="cpt">{o.title}</div>}
             </div>
@@ -270,16 +314,16 @@ function App() {
       </div>
       <header>
         <a href="/" className="logo"><img src="/logo.jpeg" alt="" onError={e => e.target.style.display = 'none'} />E<span>L</span>ORA</a>
-        <button className="cartbtn" onClick={() => setDrawer(true)}>🛒{count > 0 && <i>{count}</i>}</button>
+        <button className="cartbtn" onClick={() => setDrawer(true)}><Icon n="cart" s={22} />{count > 0 && <i>{count}</i>}</button>
       </header>
       <Bg /><Butterflies />
       <div className="hero"><div className="herob"><Butterfly /></div><h1>Be Your Own <em>Queen</em></h1><p>ELORA – Elegant fashion for every moment ✨</p></div>
       <div className="wrap">
         <OfferCards offers={offs} />
         <h2 className="t">Our Collection</h2>
-        <div className="search"><span>🔍</span><input placeholder="Search dresses, tops, sarees…" value={q} onChange={e => setQ(e.target.value)} />{q && <button onClick={() => setQ('')}>✕</button>}</div>
-        <Chips cls="g" value={gender} onPick={setGender} items={[{ key: 'All', label: 'All', icon: '✨' }, { key: 'Men', label: 'Men', icon: '👔' }, { key: 'Women', label: 'Women', icon: '👗' }]} />
-        {cats.length > 0 && <Chips value={cat} onPick={setCat} items={[{ key: 'All', label: 'All Categories', icon: '🛍️' }, ...cats.map(c => ({ key: c.name, label: c.name, icon: iconOf(c.name) }))]} />}
+        <div className="search"><span><Icon n="search" s={17} /></span><input placeholder="Search dresses, tops, sarees…" value={q} onChange={e => setQ(e.target.value)} />{q && <button onClick={() => setQ('')}><Icon n="x" s={15} /></button>}</div>
+        <Chips cls="g" value={gender} onPick={setGender} items={[{ key: 'All', label: 'All', icon: <Icon n="sparkles" /> }, { key: 'Men', label: 'Men', icon: <Icon n="shirt" /> }, { key: 'Women', label: 'Women', icon: <Icon n="dress" /> }]} />
+        {cats.length > 0 && <CatMenu cats={cats} products={products} value={cat} onPick={setCat} />}
         {products === null ? <div className="empty">Loading…</div> :
           products.length === 0 ? <div className="empty">No products yet.</div> :
           shown.length === 0 ? <div className="empty">No products found 🦋</div> :
