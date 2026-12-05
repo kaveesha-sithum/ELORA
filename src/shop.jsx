@@ -8,6 +8,73 @@ import './style.css'
 const readCache = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 const writeCache = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 
+/* ---------- share ---------- */
+const shareUrl = p => `${location.origin}/?p=${encodeURIComponent(p.id)}`
+const shareText = p => `${p.name} – ${money(p.price)} | ELORA ✨`
+async function copyText(text) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true } } catch {}
+  try {
+    const t = document.createElement('textarea')
+    t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.appendChild(t); t.focus(); t.select(); t.setSelectionRange(0, text.length)
+    const ok = document.execCommand('copy'); t.remove(); return ok
+  } catch { return false }
+}
+const ShareIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
+)
+const SH_ICONS = {
+  whatsapp: <><path d="M3 21l1.65-4.87A9 9 0 1 1 8 19.35L3 21z" /><path d="M9.2 8.8c-.3 1.9 1.7 4.7 4.6 5.5l1.3-1.2-1.9-1-.9.7c-.7-.3-1.5-1.1-1.8-1.8l.7-.9-.9-1.9-1.1.6z" /></>,
+  facebook: <path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8.5c0-.3.2-.5.5-.5z" />,
+  telegram: <><path d="M21 4 3 11l6 2.5L11.5 20l3-4.5L19 19 21 4z" /><path d="m9 13.5 12-9.5" /></>,
+  x: <path d="M4 4l16 16M20 4 4 20" />,
+  email: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  sms: <><path d="M4 5h16v11H9l-5 4V5z" /><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" /></>,
+  more: <><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>
+}
+const ShIcon = ({ n }) => (
+  <svg className="shsvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SH_ICONS[n]}</svg>
+)
+// one share menu for every device: copy link + WhatsApp-style options (+ the phone's own share sheet if it has one)
+function ShareMenu({ p, onClose }) {
+  const url = shareUrl(p), txt = shareText(p), enc = encodeURIComponent
+  const [copied, setCopied] = useState(null), inp = useRef(null)
+  const links = [
+    ['whatsapp', 'WhatsApp', `https://wa.me/?text=${enc(txt + '\n' + url)}`],
+    ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`],
+    ['telegram', 'Telegram', `https://t.me/share/url?url=${enc(url)}&text=${enc(txt)}`],
+    ['x', 'X (Twitter)', `https://twitter.com/intent/tweet?text=${enc(txt)}&url=${enc(url)}`],
+    ['email', 'Email', `mailto:?subject=${enc(p.name + ' – ELORA')}&body=${enc(txt + '\n' + url)}`],
+    ['sms', 'SMS', `sms:?&body=${enc(txt + ' ' + url)}`]
+  ]
+  async function copy() {
+    const ok = await copyText(url)
+    if (!ok && inp.current) { inp.current.focus(); inp.current.select() }
+    setCopied(ok ? 'ok' : 'fail'); setTimeout(() => setCopied(null), 2200)
+  }
+  async function more() {
+    try { await navigator.share({ title: p.name, text: txt, url }) } catch {}
+  }
+  return (
+    <div className="modal" style={{ zIndex: 120 }} onClick={e => { e.stopPropagation(); onClose() }}>
+      <div className="box sheet" onClick={e => e.stopPropagation()}>
+        <button className="x" onClick={onClose}>✕</button>
+        <h3>Share this product</h3>
+        <p style={{ fontSize: 13, color: 'var(--mute)', margin: '4px 0 12px' }}>{p.name}</p>
+        <div className="linkrow">
+          <input ref={inp} readOnly value={url} onFocus={e => e.target.select()} onClick={e => e.target.select()} />
+          <button className="btn s" onClick={copy}>{copied === 'ok' ? 'Copied ✓' : 'Copy'}</button>
+        </div>
+        {copied === 'fail' && <div className="sz" style={{ marginTop: 6 }}>Link is selected – please press Copy / Ctrl+C.</div>}
+        <div className="shgrid">
+          {links.map(([ic, n, h]) => <a key={n} className="shopt" href={h} target={h.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" onClick={() => setTimeout(onClose, 200)}><span><ShIcon n={ic} /></span>{n}</a>)}
+          {typeof navigator !== 'undefined' && navigator.share && <button className="shopt" onClick={more}><span><ShIcon n="more" /></span>More</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* ---------- 3D viewer (drag / swipe to rotate) ---------- */
 function Viewer3D({ imgs }) {
   const n = imgs.length, step = n >= 2 ? 360 / n : 0, k = n >= 3 ? 0.5 / Math.tan(Math.PI / n) : 0
@@ -36,8 +103,8 @@ function Viewer3D({ imgs }) {
 }
 
 /* ---------- product detail ---------- */
-function ProductModal({ p, onClose, onAdd, onBuy }) {
-  const [size, setSize] = useState(''), [qty, setQty] = useState(1)
+function ProductModal({ p, onClose, onAdd, onBuy, onToast }) {
+  const [size, setSize] = useState(''), [qty, setQty] = useState(1), [menu, setMenu] = useState(false)
   const item = () => {
     if (p.sizes?.length && !size) { alert('Please select a size'); return null }
     return { id: p.id, size, qty }
@@ -59,7 +126,9 @@ function ProductModal({ p, onClose, onAdd, onBuy }) {
         <button className="btn o" onClick={add}>🛒 Add to Cart</button>
         <button className="btn glow" onClick={buy}>⚡ Buy Now</button>
       </div>
-    </div></div>
+      <button className="btn o full" style={{ marginTop: 10 }} onClick={() => setMenu(true)}><ShareIcon /> Share this product</button>
+    </div>
+    {menu && <ShareMenu p={p} onClose={() => setMenu(false)} />}</div>
   )
 }
 
@@ -289,6 +358,7 @@ function App() {
   const [view, setView] = useState(null), [drawer, setDrawer] = useState(false), [checkout, setCheckout] = useState(false)
   const [done, setDone] = useState(null), [toast, setToast] = useState('')
   const [buy, setBuy] = useState(null), [q, setQ] = useState(''), [delivery, setDelivery] = useState(() => readCache('elora_delivery')), [offers, setOffers] = useState(() => readCache('elora_offers')), [giftPrice, setGiftPrice] = useState(() => readCache('elora_gift'))
+  const [shareP, setShareP] = useState(null)
   const [cats, setCats] = useState([]), [gender, setGender] = useState('All'), [cat, setCat] = useState('All')
 
   useEffect(() => { const t = setTimeout(() => setMinT(true), 1500); return () => clearTimeout(t) }, [])
@@ -298,6 +368,18 @@ function App() {
   useEffect(() => { try { localStorage.setItem('elora_cart', JSON.stringify(cart)) } catch {} }, [cart])
   useEffect(() => onSnapshot(query(collection(db, 'products'), orderBy('createdAt', 'desc')),
     s => setProducts(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.error(e); setProducts([]) }), [])
+
+  const flash = m => { setToast(m); setTimeout(() => setToast(''), 1800) }
+  // opened from a shared link (?p=productId) -> show that product straight away
+  const deepDone = useRef(false)
+  useEffect(() => {
+    if (deepDone.current || !products) return
+    const id = new URLSearchParams(location.search).get('p')
+    if (!id) { deepDone.current = true; return }
+    deepDone.current = true
+    const hit = products.find(x => x.id === id)
+    if (hit) setView(hit); else flash('Sorry, this product is no longer available')
+  }, [products])
 
   const ready = delivery !== null && offers !== null && giftPrice !== null
   const offs = offers || [], dlv = delivery ?? 450
@@ -340,7 +422,8 @@ function App() {
           shown.length === 0 ? <div className="empty">No products found 🦋</div> :
           <div className="grid">{shown.map((p, i) => (
             <div className="card rise" key={p.id} style={{ animationDelay: Math.min(i, 10) * 70 + 'ms' }}>
-              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt="" loading="lazy" /><span className="tag3d">3D</span></div>
+              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt="" loading="lazy" /><span className="tag3d">3D</span>
+                <button className="shbtn" aria-label={'Share ' + p.name} onClick={e => { e.stopPropagation(); setShareP(p) }}><ShareIcon /></button></div>
               <div className="b"><h3>{p.name}</h3>{p.category && <div className="sz">{p.category}{p.gender && p.gender !== 'Unisex' ? ' • ' + p.gender : ''}</div>}<div className="p">{money(p.price)}</div>
                 {p.sizes?.length > 0 && <div className="sz">Sizes: {p.sizes.join(' • ')}</div>}
                 <button className="btn full" onClick={() => setView(p)}>View 3D & Add</button></div></div>))}</div>}
@@ -359,11 +442,12 @@ function App() {
         </section>
       </div>
       <footer>© ELORA • WhatsApp: 0774071805</footer>
-      {view && <ProductModal p={view} onClose={() => setView(null)} onAdd={add} onBuy={it => { setView(null); setBuy(it); setCheckout(true) }} />}
+      {view && <ProductModal p={view} onToast={flash} onClose={() => { setView(null); if (location.search) history.replaceState(null, '', location.pathname) }} onAdd={add} onBuy={it => { setView(null); setBuy(it); setCheckout(true) }} />}
       {drawer && <Drawer lines={lines} total={total} off={dOff} ready={ready} onClose={() => setDrawer(false)}
         onQty={(l, d) => setCart(c => c.map(x => same(x, l) ? { ...x, qty: Math.max(1, x.qty + d) } : x))}
         onRemove={l => setCart(c => c.filter(x => !same(x, l)))} onCheckout={() => { setDrawer(false); setCheckout(true) }} />}
       {checkout && <Checkout lines={chk} total={chkTotal} off={cOff} ready={ready} giftPrice={giftPrice ?? 0} onClose={() => { setCheckout(false); setBuy(null) }} onDone={o => { setCheckout(false); if (!buy) setCart([]); setBuy(null); setDone(o) }} />}
+      {shareP && <ShareMenu p={shareP} onClose={() => setShareP(null)} />}
       {done && <Done order={done} onClose={() => setDone(null)} />}
       {toast && <div className="toast">{toast}</div>}
     </>
