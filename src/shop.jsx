@@ -226,7 +226,7 @@ function Checkout({ lines, total, off, ready, giftPrice, onClose, onDone }) {
 }
 
 function Done({ order, onClose }) {
-  useEffect(() => { downloadPDF(order); setTimeout(() => window.open(ownerWA(order), '_blank'), 600) }, [])
+  useEffect(() => { downloadPDF(order) }, [])  // WhatsApp opens only from the button (auto window.open is blocked by phone browsers)
   return (
     <div className="modal"><div className="box" style={{ textAlign: 'center' }}>
       <h3>🎉 Order Placed!</h3>
