@@ -8,6 +8,12 @@ import './style.css'
 const readCache = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 const writeCache = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 
+/* ---------- stock helpers ---------- */
+const sizeSold = (p, s) => !!s && (p.soldSizes || []).includes(s)
+// whole product counts as sold out when admin marked it, or every size is sold out
+const isSold = p => !!p.soldOut || (p.sizes?.length > 0 && p.sizes.every(s => sizeSold(p, s)))
+const lineSold = l => isSold(l.p) || sizeSold(l.p, l.size)
+
 /* ---------- share ---------- */
 const shareUrl = p => `${location.origin}/?p=${encodeURIComponent(p.id)}`
 const shareText = p => `${p.name} – ${money(p.price)} | ELORA ✨`
@@ -109,8 +115,8 @@ function ProductModal({ p, onClose, onAdd, onBuy, onToast }) {
     if (p.sizes?.length && !size) { alert('Please select a size'); return null }
     return { id: p.id, size, qty }
   }
-  const add = () => { if (p.soldOut) return; const it = item(); if (it) { onAdd(it); onClose() } }
-  const buy = () => { if (p.soldOut) return; const it = item(); if (it) onBuy(it) }
+  const add = () => { if (isSold(p)) return; const it = item(); if (it) { onAdd(it); onClose() } }
+  const buy = () => { if (isSold(p)) return; const it = item(); if (it) onBuy(it) }
   return (
     <div className="modal" onClick={onClose}><div className="box sheet" onClick={e => e.stopPropagation()}>
       <button className="x" onClick={onClose}>✕</button>
@@ -118,10 +124,10 @@ function ProductModal({ p, onClose, onAdd, onBuy, onToast }) {
       <h3 style={{ marginTop: 6 }}>{p.name}</h3>
       <div style={{ color: 'var(--pink2)', fontWeight: 600, fontSize: 18 }}>{money(p.price)}</div>
       {p.desc && <p style={{ fontSize: 13, color: 'var(--mute)', margin: '6px 0' }}>{p.desc}</p>}
-      {p.soldOut && <div className="soldnote">😔 Sorry, this item is currently out of stock. Please message us on WhatsApp to ask when it will be back.</div>}
-      {!p.soldOut && p.sizes?.length > 0 && <><label>Size *</label>
-        <div className="chips">{p.sizes.map(s => <button key={s} className={'chip' + (size === s ? ' on' : '')} onClick={() => setSize(s)}>{s}</button>)}</div></>}
-      {!p.soldOut && <><label>Quantity</label>
+      {isSold(p) && <div className="soldnote">😔 Sorry, this item is currently out of stock. Please message us on WhatsApp to ask when it will be back.</div>}
+      {!isSold(p) && p.sizes?.length > 0 && <><label>Size *</label>
+        <div className="chips">{p.sizes.map(s => <button key={s} disabled={sizeSold(p, s)} className={'chip' + (size === s ? ' on' : '') + (sizeSold(p, s) ? ' soldsize' : '')} onClick={() => setSize(s)}>{s}{sizeSold(p, s) && <small> (sold out)</small>}</button>)}</div></>}
+      {!isSold(p) && <><label>Quantity</label>
       <div className="qty"><button onClick={() => setQty(Math.max(1, qty - 1))}>−</button><b>{qty}</b><button onClick={() => setQty(qty + 1)}>+</button></div>
       <div className="row" style={{ marginTop: 16 }}>
         <button className="btn o" onClick={add}>🛒 Add to Cart</button>
@@ -368,7 +374,7 @@ function useSeo(products) {
           ...(img && !img.startsWith('data:') ? { image: img } : {}),
           brand: { '@type': 'Brand', name: 'Elora' },
           url: `https://elora.web.lk/?p=${encodeURIComponent(p.id)}`,
-          offers: { '@type': 'Offer', priceCurrency: 'LKR', price: String(Number(p.price) || 0), availability: p.soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `https://elora.web.lk/?p=${encodeURIComponent(p.id)}` }
+          offers: { '@type': 'Offer', priceCurrency: 'LKR', price: String(Number(p.price) || 0), availability: isSold(p) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', url: `https://elora.web.lk/?p=${encodeURIComponent(p.id)}` }
         }
       }
     })
@@ -415,9 +421,9 @@ function App() {
 
   const ready = delivery !== null && offers !== null && giftPrice !== null
   const offs = offers || [], dlv = delivery ?? 450
-  const lines = cart.map(c => ({ ...c, p: (products || []).find(x => x.id === c.id) })).filter(l => l.p && !l.p.soldOut)
+  const lines = cart.map(c => ({ ...c, p: (products || []).find(x => x.id === c.id) })).filter(l => l.p && !lineSold(l))
   const total = lines.reduce((s, l) => s + l.p.price * l.qty, 0), count = lines.reduce((s, l) => s + l.qty, 0)
-  const chk = buy ? [{ ...buy, p: (products || []).find(x => x.id === buy.id) }].filter(l => l.p && !l.p.soldOut) : lines
+  const chk = buy ? [{ ...buy, p: (products || []).find(x => x.id === buy.id) }].filter(l => l.p && !lineSold(l)) : lines
   const chkTotal = chk.reduce((s, l) => s + l.p.price * l.qty, 0)
   const dOff = calcOffers(offs, count, total, dlv)
   const cOff = calcOffers(offs, chk.reduce((s, l) => s + l.qty, 0), chkTotal, dlv)
@@ -453,12 +459,12 @@ function App() {
           products.length === 0 ? <div className="empty">No products yet.</div> :
           shown.length === 0 ? <div className="empty">No products found 🦋</div> :
           <div className="grid">{shown.map((p, i) => (
-            <div className={'card rise' + (p.soldOut ? ' sold' : '')} key={p.id} style={{ animationDelay: Math.min(i, 10) * 70 + 'ms' }}>
-              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt={p.name + (p.category ? ' - ' + p.category : '') + ' | Elora Sri Lanka'} loading="lazy" /><span className="tag3d">3D</span>{p.soldOut && <span className="soldtag">OUT OF STOCK</span>}
+            <div className={'card rise' + (isSold(p) ? ' sold' : '')} key={p.id} style={{ animationDelay: Math.min(i, 10) * 70 + 'ms' }}>
+              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt={p.name + (p.category ? ' - ' + p.category : '') + ' | Elora Sri Lanka'} loading="lazy" /><span className="tag3d">3D</span>{isSold(p) && <span className="soldtag">OUT OF STOCK</span>}
                 <button className="shbtn" aria-label={'Share ' + p.name} onClick={e => { e.stopPropagation(); setShareP(p) }}><ShareIcon /></button></div>
               <div className="b"><h3>{p.name}</h3>{p.category && <div className="sz">{p.category}{p.gender && p.gender !== 'Unisex' ? ' • ' + p.gender : ''}</div>}<div className="p">{money(p.price)}</div>
                 {p.sizes?.length > 0 && <div className="sz">Sizes: {p.sizes.join(' • ')}</div>}
-                <button className="btn full" onClick={() => setView(p)}>{p.soldOut ? 'View (Out of Stock)' : 'View 3D & Add'}</button></div></div>))}</div>}
+                <button className="btn full" onClick={() => setView(p)}>{isSold(p) ? 'View (Out of Stock)' : 'View 3D & Add'}</button></div></div>))}</div>}
         <section className="service-info" aria-labelledby="service-info-title">
           <h2 className="t" id="service-info-title">Delivery & Returns</h2>
           <div className="service-grid">
