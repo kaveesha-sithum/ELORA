@@ -36,13 +36,14 @@ export function useFullImgs(p) {
   return imgs
 }
 export const itemsOf = o => o.items || [{ name: o.productName, price: o.price, qty: o.qty, size: o.size || '', image: o.image }]
-export const makeThumb = (src, s = 180) => new Promise(r => {
+export const MAX_PHOTOS = 10 // max photos per product
+export const makeThumb = (src, s = 180, q = 0.65) => new Promise(r => {
   const im = new Image()
   im.onload = () => {
     const k = Math.min(1, s / Math.max(im.width, im.height)), c = document.createElement('canvas')
     c.width = im.width * k; c.height = im.height * k
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
-    r(c.toDataURL('image/jpeg', 0.65))
+    r(c.toDataURL('image/jpeg', q))
   }
   im.onerror = () => r('')
   im.src = src
