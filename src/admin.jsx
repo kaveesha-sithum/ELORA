@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { arrayUnion, arrayRemove, collection, query, orderBy, limit, onSnapshot, addDoc, setDoc, getDoc, getDocs, writeBatch, deleteField, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { db, auth, money, imgsOf, thumbOf, makeThumb, itemsOf, offerText } from './firebase'
+import { db, auth, money, imgsOf, thumbOf, makeThumb, itemsOf, offerText, MAX_PHOTOS } from './firebase'
 import { downloadPDF } from './receipt'
 import './style.css'
 
@@ -189,34 +189,49 @@ function ProductForm({ p, onClose }) {
   useEffect(() => { // new-style product: full photos live in productImages/{id}
     if (p?.id && !(p.images && p.images.length)) getDoc(doc(db, 'productImages', p.id)).then(s => { const l = s.data()?.images; if (l?.length) setImgs(l) }).catch(console.error)
   }, [])
-  function pick(e) { // up to 4 photos, compressed and stored as base64
-    const files = [...e.target.files].slice(0, 4 - imgs.length)
-    files.forEach(file => {
-      const r = new FileReader()
-      r.onload = ev => {
-        const im = new Image()
-        im.onload = () => {
-          const k = Math.min(1, 650 / Math.max(im.width, im.height)), c = document.createElement('canvas')
-          c.width = im.width * k; c.height = im.height * k
-          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
-          setImgs(x => x.length < 4 ? [...x, c.toDataURL('image/jpeg', 0.72)] : x)
-        }
-        im.src = ev.target.result
+  const readImg = file => new Promise(res => { // compress one photo -> base64
+    const r = new FileReader()
+    r.onerror = () => res(null)
+    r.onload = ev => {
+      const im = new Image()
+      im.onerror = () => res(null)
+      im.onload = () => {
+        const k = Math.min(1, 650 / Math.max(im.width, im.height)), c = document.createElement('canvas')
+        c.width = im.width * k; c.height = im.height * k
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
+        res(c.toDataURL('image/jpeg', 0.72))
       }
-      r.readAsDataURL(file)
-    })
+      im.src = ev.target.result
+    }
+    r.readAsDataURL(file)
+  })
+  async function pick(e) { // up to MAX_PHOTOS photos, order of selection is kept
+    const files = [...e.target.files], room = MAX_PHOTOS - imgs.length
     e.target.value = ''
+    if (files.length > room) alert(`Maximum ${MAX_PHOTOS} photos per product. Only the first ${room} were added.`)
+    const out = (await Promise.all(files.slice(0, room).map(readImg))).filter(Boolean)
+    setImgs(x => [...x, ...out].slice(0, MAX_PHOTOS))
   }
+  const move = (i, d) => setImgs(x => { const j = i + d; if (j < 0 || j >= x.length) return x; const c = [...x];[c[i], c[j]] = [c[j], c[i]]; return c })
+  const dragI = useRef(null)
+  const dropOn = j => { const i = dragI.current; dragI.current = null; if (i == null || i === j) return; setImgs(x => { const c = [...x], [m] = c.splice(i, 1); c.splice(j, 0, m); return c }) }
   const [busy, setBusy] = useState(false), lock = useRef(false), newId = useRef(doc(collection(db, 'products')).id)
   async function save() {
     if (lock.current) return
     if (!f.name.trim() || !Number(f.price) || !imgs.length) return alert('Name, price and at least one photo are required')
     lock.current = true; setBusy(true)   // double-click guard
     try {
-      const id = p?.id || newId.current, thumb = await makeThumb(imgs[0], 320)
+      let list = imgs
+      const size = a => a.reduce((t, x) => t + x.length, 0)
+      for (const [d, q] of [[560, 0.68], [480, 0.62], [400, 0.56], [340, 0.5]]) { // keep the photos doc under Firestore's 1MB limit
+        if (size(list) <= 900000) break
+        list = await Promise.all(imgs.map(x => makeThumb(x, d, q)))
+      }
+      if (size(list) > 900000) throw new Error('photos too large')
+      const id = p?.id || newId.current, thumb = await makeThumb(list[0], 320)
       // list doc stays tiny (thumb only); full photos go to a separate doc that is read only when needed
-      const data = { name: f.name.trim(), price: Number(f.price), desc: f.desc || '', category: f.category || '', gender: f.gender || 'Unisex', thumb, imageCount: imgs.length, sizes: sz.split(',').map(x => x.trim()).filter(Boolean), image: deleteField(), images: deleteField() }
-      await setDoc(doc(db, 'productImages', id), { images: imgs })
+      const data = { name: f.name.trim(), price: Number(f.price), desc: f.desc || '', category: f.category || '', gender: f.gender || 'Unisex', thumb, imageCount: list.length, sizes: sz.split(',').map(x => x.trim()).filter(Boolean), image: deleteField(), images: deleteField() }
+      await setDoc(doc(db, 'productImages', id), { images: list })
       if (p?.id) await updateDoc(doc(db, 'products', id), data)
       else { const { image, images, ...rest } = data; await setDoc(doc(db, 'products', id), { ...rest, createdAt: serverTimestamp() }) }
       onClose()
@@ -241,11 +256,19 @@ function ProductForm({ p, onClose }) {
       <label>Description</label><textarea rows="2" value={f.desc} onChange={set('desc')} />
       <label>Sizes (separate with commas)</label><input value={sz} onChange={e => setSz(e.target.value)} placeholder="S, M, L, XL" />
       <div className="chips">{['S, M, L, XL', 'S, M, L, XL, XXL', '28, 30, 32, 34', 'Free Size'].map(x => <button key={x} type="button" className="chip" onClick={() => setSz(x)}>{x}</button>)}</div>
-      <label>Photos * (up to 4 — front, back, side… used for the 3D view)</label>
-      <input type="file" accept="image/*" multiple onChange={pick} disabled={imgs.length >= 4} />
-      <div className="chips" style={{ marginTop: 8 }}>{imgs.map((x, i) => (
-        <div key={i} style={{ position: 'relative' }}><img src={x} style={{ width: 70, height: 92, objectFit: 'cover', borderRadius: 8 }} />
-          <button type="button" className="x2" style={{ position: 'absolute', top: -6, right: -6, background: '#c0213a', borderRadius: '50%', width: 22, height: 22, fontSize: 11 }} onClick={() => setImgs(imgs.filter((_, j) => j !== i))}>✕</button></div>))}</div>
+      <label>Photos * ({imgs.length}/{MAX_PHOTOS}) — first photo is the cover. Use ◀ ▶ (or drag) to change the order</label>
+      <input type="file" accept="image/*" multiple onChange={pick} disabled={imgs.length >= MAX_PHOTOS} />
+      <div className="chips" style={{ marginTop: 10, gap: 12 }}>{imgs.map((x, i) => (
+        <div key={x.length + '-' + i} draggable onDragStart={() => { dragI.current = i }} onDragOver={e => e.preventDefault()} onDrop={() => dropOn(i)}
+          style={{ position: 'relative', width: 84, cursor: 'grab' }}>
+          <img src={x} draggable={false} style={{ width: 84, height: 110, objectFit: 'cover', borderRadius: 8, display: 'block', outline: i === 0 ? '2px solid var(--pink)' : 'none' }} />
+          <span style={{ position: 'absolute', left: 4, top: 4, background: i === 0 ? 'var(--pink)' : 'rgba(0,0,0,.65)', color: i === 0 ? '#2b0f17' : '#fff', fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 10 }}>{i === 0 ? 'COVER' : i + 1}</span>
+          <button type="button" className="x2" style={{ position: 'absolute', top: -6, right: -6, background: '#c0213a', color: '#fff', borderRadius: '50%', width: 22, height: 22, fontSize: 11 }} onClick={() => setImgs(imgs.filter((_, j) => j !== i))}>✕</button>
+          <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+            <button type="button" className="chip" disabled={i === 0} style={{ flex: 1, padding: '4px 0', fontSize: 13, opacity: i === 0 ? .35 : 1 }} onClick={() => move(i, -1)}>◀</button>
+            <button type="button" className="chip" disabled={i === imgs.length - 1} style={{ flex: 1, padding: '4px 0', fontSize: 13, opacity: i === imgs.length - 1 ? .35 : 1 }} onClick={() => move(i, 1)}>▶</button>
+          </div>
+        </div>))}</div>
       <div className="row" style={{ marginTop: 18 }}><button className="btn o" onClick={onClose}>Cancel</button><button className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
     </div></div>
   )
@@ -259,7 +282,7 @@ function Optimize({ all }) {
         const p = old[i]; setBusy(`Optimizing ${i + 1}/${old.length}…`)
         const imgs = imgsOf(p), thumb = await makeThumb(imgs[0], 320)
         await setDoc(doc(db, 'productImages', p.id), { images: imgs })
-        await updateDoc(doc(db, 'products', p.id), { thumb, imageCount: imgs.length, image: deleteField(), images: deleteField() })
+        await updateDoc(doc(db, 'products', p.id), { thumb, imageCount: list.length, image: deleteField(), images: deleteField() })
       }
       setBusy('')
     } catch (e) { console.error(e); setBusy(''); alert('Failed. Please check your Firestore rules for "productImages".') }
