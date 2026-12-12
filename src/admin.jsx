@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { collection, query, orderBy, limit, onSnapshot, addDoc, setDoc, getDoc, getDocs, writeBatch, deleteField, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
+import { arrayUnion, arrayRemove, collection, query, orderBy, limit, onSnapshot, addDoc, setDoc, getDoc, getDocs, writeBatch, deleteField, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { db, auth, money, imgsOf, thumbOf, makeThumb, itemsOf, offerText } from './firebase'
 import { downloadPDF } from './receipt'
@@ -281,10 +281,12 @@ function Products() {
         {cats.map((c, i) => <button key={c.id} className={'fchip' + (fc === c.name ? ' on' : '')} style={{ '--i': i + 1 }} onClick={() => setFc(c.name)}><span>{c.name}</span></button>)}
       </div>}
       <div className="grid" style={{ marginTop: 18 }}>{list.map(p => (
-        <div className={'card' + (p.soldOut ? ' sold' : '')} key={p.id}><div className="imgw" style={{ cursor: 'default' }}><img src={thumbOf(p)} alt="" loading="lazy" />{p.soldOut && <span className="soldtag">OUT OF STOCK</span>}</div>
+        <div className={'card' + (p.soldOut || (p.sizes?.length > 0 && p.sizes.every(s => (p.soldSizes || []).includes(s))) ? ' sold' : '')} key={p.id}><div className="imgw" style={{ cursor: 'default' }}><img src={thumbOf(p)} alt="" loading="lazy" />{(p.soldOut || (p.sizes?.length > 0 && p.sizes.every(s => (p.soldSizes || []).includes(s)))) && <span className="soldtag">OUT OF STOCK</span>}</div>
           <div className="b"><h3>{p.name}</h3><div className="p">{money(p.price)}</div>
             <div className="sz">{[p.category || 'No category', p.gender || 'Unisex'].join(' • ')}</div>
-            <div className="sz">{p.sizes?.length ? 'Sizes: ' + p.sizes.join(', ') : 'No sizes'}</div>
+            {p.sizes?.length ? <div className="sz">Sizes <small>(tap a size to mark it sold out)</small>
+              <div className="chips" style={{ marginTop: 6 }}>{p.sizes.map(s => { const out = (p.soldSizes || []).includes(s); return (
+                <button key={s} className={'chip' + (out ? ' soldsize' : '')} onClick={() => updateDoc(doc(db, 'products', p.id), { soldSizes: out ? arrayRemove(s) : arrayUnion(s) })}>{s}{out && ' ✕'}</button>) })}</div></div> : <div className="sz">No sizes</div>}
             <div className="acts"><button className="btn s" onClick={() => setEdit(p)}>Edit</button>
               <button className={'btn s ' + (p.soldOut ? 'g' : 'o')} onClick={() => updateDoc(doc(db, 'products', p.id), { soldOut: !p.soldOut })}>{p.soldOut ? '✅ Back in stock' : '🚫 Out of stock'}</button>
               <button className="btn r s" onClick={() => confirm('Delete this product?') && Promise.all([deleteDoc(doc(db, 'products', p.id)), deleteDoc(doc(db, 'productImages', p.id))])}>Delete</button></div></div></div>))}</div>
