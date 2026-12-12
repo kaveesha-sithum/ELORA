@@ -94,7 +94,7 @@ function Viewer3D({ imgs }) {
         onPointerMove={e => { if (!drag) return; const dx = e.clientX - last.current; last.current = e.clientX; setAng(a => clamp(a + dx * (n < 2 ? 0.4 : 0.6))) }}
         onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}>
         <div className={'stage' + (drag ? '' : ' t')} style={{ transform: `translateZ(calc(var(--w) * ${-k})) rotateY(${ang}deg)` }}>
-          {imgs.map((s, i) => <div className="face" key={i} style={{ '--a': `${i * step}deg`, '--k': k }}><img src={s} draggable={false} alt="" /></div>)}
+          {imgs.map((s, i) => <div className="face" key={i} style={{ '--a': `${i * step}deg`, '--k': k }}><img src={s} draggable={false} alt="Elora product view" /></div>)}
         </div>
       </div>
       <div className="v3dctl"><button onClick={() => turn(-1)}>◀</button><span>👆 Drag to rotate 3D</span><button onClick={() => turn(1)}>▶</button></div>
@@ -352,6 +352,36 @@ function OfferCards({ offers }) {
 }
 
 /* ---------- app ---------- */
+/* ---------- SEO: product structured data for Google ---------- */
+function useSeo(products) {
+  useEffect(() => {
+    if (!products || !products.length) return
+    const items = products.slice(0, 100).map((p, i) => {
+      const img = thumbOf(p)
+      return {
+        '@type': 'ListItem', position: i + 1,
+        item: {
+          '@type': 'Product', name: p.name,
+          ...(p.desc ? { description: p.desc } : { description: `${p.name} - ${p.category || 'fashion'} at Elora Sri Lanka` }),
+          ...(p.category ? { category: p.category } : {}),
+          ...(img && !img.startsWith('data:') ? { image: img } : {}),
+          brand: { '@type': 'Brand', name: 'Elora' },
+          url: `https://elora.web.lk/?p=${encodeURIComponent(p.id)}`,
+          offers: { '@type': 'Offer', priceCurrency: 'LKR', price: String(Number(p.price) || 0), availability: 'https://schema.org/InStock', url: `https://elora.web.lk/?p=${encodeURIComponent(p.id)}` }
+        }
+      }
+    })
+    let el = document.getElementById('ld-products')
+    if (!el) { el = document.createElement('script'); el.type = 'application/ld+json'; el.id = 'ld-products'; document.head.appendChild(el) }
+    el.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Elora Collection', itemListElement: items })
+  }, [products])
+  // shared product link -> product specific title
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get('p')
+    const hit = id && (products || []).find(x => x.id === id)
+    if (hit) document.title = `${hit.name} - ${money(hit.price)} | Elora Sri Lanka`
+  }, [products])
+}
 function App() {
   const [products, setProducts] = useState(null), [minT, setMinT] = useState(false)
   const [cart, setCart] = useState(() => { try { return JSON.parse(localStorage.getItem('elora_cart')) || [] } catch { return [] } })
@@ -369,6 +399,7 @@ function App() {
   useEffect(() => onSnapshot(query(collection(db, 'products'), orderBy('createdAt', 'desc')),
     s => setProducts(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.error(e); setProducts([]) }), [])
 
+  useSeo(products)
   const flash = m => { setToast(m); setTimeout(() => setToast(''), 1800) }
   // opened from a shared link (?p=productId) -> show that product straight away
   const deepDone = useRef(false)
@@ -410,7 +441,7 @@ function App() {
         <button className="cartbtn" onClick={() => setDrawer(true)}>🛒{count > 0 && <i>{count}</i>}</button>
       </header>
       <Bg /><Butterflies />
-      <div className="hero"><div className="herob"><Butterfly /></div><h1>Be Your Own <em>Queen</em></h1><p>ELORA – Elegant fashion for every moment ✨</p></div>
+      <div className="hero"><div className="herob"><Butterfly /></div><h1>Be Your Own <em>Queen</em></h1><p>ELORA Sri Lanka – Clothing, fashion &amp; perfumes for men and women ✨</p></div>
       <div className="wrap">
         <OfferCards offers={offs} />
         <h2 className="t">Our Collection</h2>
@@ -422,7 +453,7 @@ function App() {
           shown.length === 0 ? <div className="empty">No products found 🦋</div> :
           <div className="grid">{shown.map((p, i) => (
             <div className="card rise" key={p.id} style={{ animationDelay: Math.min(i, 10) * 70 + 'ms' }}>
-              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt="" loading="lazy" /><span className="tag3d">3D</span>
+              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt={p.name + (p.category ? ' - ' + p.category : '') + ' | Elora Sri Lanka'} loading="lazy" /><span className="tag3d">3D</span>
                 <button className="shbtn" aria-label={'Share ' + p.name} onClick={e => { e.stopPropagation(); setShareP(p) }}><ShareIcon /></button></div>
               <div className="b"><h3>{p.name}</h3>{p.category && <div className="sz">{p.category}{p.gender && p.gender !== 'Unisex' ? ' • ' + p.gender : ''}</div>}<div className="p">{money(p.price)}</div>
                 {p.sizes?.length > 0 && <div className="sz">Sizes: {p.sizes.join(' • ')}</div>}
