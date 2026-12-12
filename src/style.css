@@ -319,3 +319,9 @@ label,.sz,.v3dctl{color:#7a5a60}
 .shopt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1px solid var(--line);border-radius:12px;font:500 12px Poppins;color:inherit;text-decoration:none;background:transparent;cursor:pointer}
 .shopt span{font-size:22px}.shopt:hover{border-color:var(--pink)}
 .shopt span{display:flex;font-size:inherit;color:var(--pink2)}.shsvg{width:26px;height:26px}
+
+/* ---- out of stock ---- */
+.soldtag{position:absolute;left:0;right:0;bottom:0;background:rgba(40,20,28,.82);color:#fff;text-align:center;font:600 12px Poppins;letter-spacing:.08em;padding:7px 4px}
+.card.sold .imgw img{filter:grayscale(.85);opacity:.6}
+.card.sold .btn.full{background:transparent;border:1px solid #999;color:#888}
+.soldnote{background:#fff1f3;border:1px solid #f3b6c2;color:#b01e3c;border-radius:12px;padding:12px 14px;font-size:13px;margin:12px 0 4px;line-height:1.5}
