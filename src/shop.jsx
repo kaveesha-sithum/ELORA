@@ -81,36 +81,56 @@ function ShareMenu({ p, onClose }) {
   )
 }
 
-/* ---------- 3D viewer (drag / swipe to rotate) ---------- */
-function Viewer3D({ imgs }) {
-  const n = imgs.length, step = n >= 2 ? 360 / n : 0, k = n >= 3 ? 0.5 / Math.tan(Math.PI / n) : 0
-  const [ang, setAng] = useState(0), [drag, setDrag] = useState(false)
-  const auto = useRef(true), last = useRef(0)
+/* ---------- photo gallery (swipe, thumbnails, full-screen zoom) ---------- */
+function Lightbox({ imgs, start, onClose }) {
+  const n = imgs.length, [i, setI] = useState(start), [zoom, setZoom] = useState(false)
+  const sx = useRef(null), box = useRef(null)
+  const go = d => { setZoom(false); setI(x => (x + d + n) % n) }
   useEffect(() => {
-    if (n < 2) return
-    const t = setInterval(() => auto.current && setAng(a => a + 0.4), 30)
-    return () => clearInterval(t)
-  }, [n])
-  const clamp = a => (n < 2 ? Math.max(-35, Math.min(35, a)) : a)
-  const turn = d => { auto.current = false; setAng(a => (n < 2 ? clamp(a + d * 30) : Math.round(a / step) * step + d * step)) }
+    const h = e => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }
+    window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
+  }, [])
+  useEffect(() => { const b = box.current; if (zoom && b) { b.scrollLeft = (b.scrollWidth - b.clientWidth) / 2; b.scrollTop = (b.scrollHeight - b.clientHeight) / 2 } }, [zoom])
   return (
-    <div className="v3dwrap">
-      <div className="v3d"
-        onPointerDown={e => { auto.current = false; setDrag(true); last.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId) }}
-        onPointerMove={e => { if (!drag) return; const dx = e.clientX - last.current; last.current = e.clientX; setAng(a => clamp(a + dx * (n < 2 ? 0.4 : 0.6))) }}
-        onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}>
-        <div className={'stage' + (drag ? '' : ' t')} style={{ transform: `translateZ(calc(var(--w) * ${-k})) rotateY(${ang}deg)` }}>
-          {imgs.map((s, i) => <div className="face" key={i} style={{ '--a': `${i * step}deg`, '--k': k }}><img src={s} draggable={false} alt="Elora product view" /></div>)}
-        </div>
+    <div className="lb" onClick={e => e.stopPropagation()}>
+      <button className="lbx" onClick={onClose}>✕</button>
+      <div className="lbc">{i + 1} / {n}</div>
+      <div className={'lbimg' + (zoom ? ' z' : '')} ref={box}
+        onPointerDown={e => { sx.current = e.clientX }}
+        onPointerUp={e => { const dx = e.clientX - sx.current; if (!zoom && Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); else if (Math.abs(dx) < 8) setZoom(z => !z) }}>
+        <img src={imgs[i]} draggable={false} alt="Elora product photo" />
       </div>
-      <div className="v3dctl"><button onClick={() => turn(-1)}>◀</button><span>👆 Drag to rotate 3D</span><button onClick={() => turn(1)}>▶</button></div>
+      {n > 1 && <><button className="lbn l" onClick={() => go(-1)}>‹</button><button className="lbn r" onClick={() => go(1)}>›</button></>}
+      <div className="lbh">{zoom ? 'Tap to zoom out' : 'Tap photo to zoom'}</div>
+    </div>
+  )
+}
+function Gallery({ imgs }) {
+  const n = imgs.length, [i, setI] = useState(0), [full, setFull] = useState(false)
+  const track = useRef(null), strip = useRef(null)
+  useEffect(() => { if (i >= n) setI(0) }, [n])
+  useEffect(() => { const t = strip.current?.children[i]; t && t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }, [i])
+  const goTo = j => { const t = track.current; if (!t) return; const k = (j + n) % n; t.scrollTo({ left: k * t.clientWidth, behavior: 'smooth' }); setI(k) }
+  const onScroll = () => { const t = track.current; if (!t || !t.clientWidth) return; const k = Math.round(t.scrollLeft / t.clientWidth); if (k !== i && k >= 0 && k < n) setI(k) }
+  return (
+    <div className="gal">
+      <div className="gwrap">
+        <div className="gtrack" ref={track} onScroll={onScroll}>
+          {imgs.map((s, j) => <div className="gslide" key={j} onClick={() => setFull(true)}><img src={s} draggable={false} alt="Elora product photo" loading={j ? 'lazy' : 'eager'} /></div>)}
+        </div>
+        {n > 1 && <><button className="gn l" onClick={() => goTo(i - 1)}>‹</button><button className="gn r" onClick={() => goTo(i + 1)}>›</button><span className="gcount">{i + 1} / {n}</span></>}
+        <span className="gzoom">🔍 Tap to zoom</span>
+      </div>
+      {n > 1 && <div className="gdots">{imgs.map((_, j) => <i key={j} className={j === i ? 'on' : ''} onClick={() => goTo(j)} />)}</div>}
+      {n > 1 && <div className="gthumbs" ref={strip}>{imgs.map((s, j) => <img key={j} src={s} alt="" className={j === i ? 'on' : ''} onClick={() => goTo(j)} />)}</div>}
+      {full && <Lightbox imgs={imgs} start={i} onClose={() => setFull(false)} />}
     </div>
   )
 }
 
 /* ---------- product detail ---------- */
 function ProductModal({ p, onClose, onAdd, onBuy, onToast }) {
-  const [size, setSize] = useState(''), [qty, setQty] = useState(1), [menu, setMenu] = useState(false)
+  const [size, setSize] = useState(''), [qty, setQty] = useState(1), [menu, setMenu] = useState(false), fullImgs = useFullImgs(p)
   const item = () => {
     if (p.sizes?.length && !size) { alert('Please select a size'); return null }
     return { id: p.id, size, qty }
@@ -120,7 +140,7 @@ function ProductModal({ p, onClose, onAdd, onBuy, onToast }) {
   return (
     <div className="modal" onClick={onClose}><div className="box sheet" onClick={e => e.stopPropagation()}>
       <button className="x" onClick={onClose}>✕</button>
-      <Viewer3D imgs={useFullImgs(p)} />
+      <Gallery imgs={fullImgs} />
       <h3 style={{ marginTop: 6 }}>{p.name}</h3>
       <div style={{ color: 'var(--pink2)', fontWeight: 600, fontSize: 18 }}>{money(p.price)}</div>
       {p.desc && <p style={{ fontSize: 13, color: 'var(--mute)', margin: '6px 0' }}>{p.desc}</p>}
@@ -460,11 +480,11 @@ function App() {
           shown.length === 0 ? <div className="empty">No products found 🦋</div> :
           <div className="grid">{shown.map((p, i) => (
             <div className={'card rise' + (isSold(p) ? ' sold' : '')} key={p.id} style={{ animationDelay: Math.min(i, 10) * 70 + 'ms' }}>
-              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt={p.name + (p.category ? ' - ' + p.category : '') + ' | Elora Sri Lanka'} loading="lazy" /><span className="tag3d">3D</span>{isSold(p) && <span className="soldtag">OUT OF STOCK</span>}
+              <div className="imgw" onClick={() => setView(p)}><img src={thumbOf(p)} alt={p.name + (p.category ? ' - ' + p.category : '') + ' | Elora Sri Lanka'} loading="lazy" />{isSold(p) && <span className="soldtag">OUT OF STOCK</span>}
                 <button className="shbtn" aria-label={'Share ' + p.name} onClick={e => { e.stopPropagation(); setShareP(p) }}><ShareIcon /></button></div>
               <div className="b"><h3>{p.name}</h3>{p.category && <div className="sz">{p.category}{p.gender && p.gender !== 'Unisex' ? ' • ' + p.gender : ''}</div>}<div className="p">{money(p.price)}</div>
                 {p.sizes?.length > 0 && <div className="sz">Sizes: {p.sizes.join(' • ')}</div>}
-                <button className="btn full" onClick={() => setView(p)}>{isSold(p) ? 'View (Out of Stock)' : 'View 3D & Add'}</button></div></div>))}</div>}
+                <button className="btn full" onClick={() => setView(p)}>{isSold(p) ? 'View (Out of Stock)' : 'View & Add'}</button></div></div>))}</div>}
         <section className="service-info" aria-labelledby="service-info-title">
           <h2 className="t" id="service-info-title">Delivery & Returns</h2>
           <div className="service-grid">
