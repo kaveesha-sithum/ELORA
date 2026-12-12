@@ -105,7 +105,7 @@ function Lightbox({ imgs, start, onClose }) {
     </div>
   )
 }
-function Gallery({ imgs }) {
+function Gallery({ imgs, total = 0 }) {
   const n = imgs.length, [i, setI] = useState(0), [full, setFull] = useState(false)
   const track = useRef(null), strip = useRef(null)
   useEffect(() => { if (i >= n) setI(0) }, [n])
@@ -116,13 +116,13 @@ function Gallery({ imgs }) {
     <div className="gal">
       <div className="gwrap">
         <div className="gtrack" ref={track} onScroll={onScroll}>
-          {imgs.map((s, j) => <div className="gslide" key={j} onClick={() => setFull(true)}><img src={s} draggable={false} alt="Elora product photo" loading={j ? 'lazy' : 'eager'} /></div>)}
+          {imgs.map((s, j) => <div className="gslide" key={j} onClick={() => setFull(true)}><img src={s} draggable={false} alt="Elora product photo" decoding="async" /></div>)}
         </div>
         {n > 1 && <><button className="gn l" onClick={() => goTo(i - 1)}>‹</button><button className="gn r" onClick={() => goTo(i + 1)}>›</button><span className="gcount">{i + 1} / {n}</span></>}
-        <span className="gzoom">🔍 Tap to zoom</span>
+        {n < total ? <span className="gzoom">⏳ Loading {total - n} more photo{total - n > 1 ? 's' : ''}…</span> : <span className="gzoom">🔍 Tap to zoom</span>}
       </div>
       {n > 1 && <div className="gdots">{imgs.map((_, j) => <i key={j} className={j === i ? 'on' : ''} onClick={() => goTo(j)} />)}</div>}
-      {n > 1 && <div className="gthumbs" ref={strip}>{imgs.map((s, j) => <img key={j} src={s} alt="" className={j === i ? 'on' : ''} onClick={() => goTo(j)} />)}</div>}
+      {n > 1 && <div className="gthumbs" ref={strip}>{imgs.map((s, j) => <img key={j} src={s} alt="" decoding="async" className={j === i ? 'on' : ''} onClick={() => goTo(j)} />)}</div>}
       {full && <Lightbox imgs={imgs} start={i} onClose={() => setFull(false)} />}
     </div>
   )
@@ -140,7 +140,7 @@ function ProductModal({ p, onClose, onAdd, onBuy, onToast }) {
   return (
     <div className="modal" onClick={onClose}><div className="box sheet" onClick={e => e.stopPropagation()}>
       <button className="x" onClick={onClose}>✕</button>
-      <Gallery imgs={fullImgs} />
+      <Gallery imgs={fullImgs} total={p.imageCount || 0} />
       <h3 style={{ marginTop: 6 }}>{p.name}</h3>
       <div style={{ color: 'var(--pink2)', fontWeight: 600, fontSize: 18 }}>{money(p.price)}</div>
       {p.desc && <p style={{ fontSize: 13, color: 'var(--mute)', margin: '6px 0' }}>{p.desc}</p>}
